@@ -1,0 +1,3 @@
+#pragma once
+
+#include "Crc32.h"
