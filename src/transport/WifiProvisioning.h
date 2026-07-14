@@ -12,6 +12,10 @@ enum WifiModeType {
 
 class WifiProvisioning {
 public:
+  void setDebug(bool enabled) {
+    debugEnabled = enabled;
+  }
+
   WifiModeType begin(const DeviceConfig& deviceConfig, Storage& deviceStorage) {
     config = &deviceConfig;
     storage = &deviceStorage;
@@ -19,6 +23,7 @@ public:
     if (hasCredentials()) {
       String ssid = storage->getString("wifi", "ssid", "");
       String password = storage->getString("wifi", "pass", "");
+      log("WiFi saved credentials found");
       if (connectSta(ssid.c_str(), password.c_str(), 15000)) {
         return OPENLINK_IOT_WIFI_STA;
       }
@@ -29,6 +34,11 @@ public:
   }
 
   bool connectSta(const char* ssid, const char* password, uint32_t timeoutMs) {
+    if (debugEnabled) {
+      Serial.print("OpenLinkIoT debug: WiFi connecting to ");
+      Serial.println(ssid);
+    }
+
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
     WiFi.begin(ssid, password);
@@ -38,7 +48,19 @@ public:
       delay(500);
     }
 
-    return WiFi.status() == WL_CONNECTED;
+    bool connected = WiFi.status() == WL_CONNECTED;
+    if (debugEnabled) {
+      Serial.print("OpenLinkIoT debug: WiFi ");
+      Serial.println(connected ? "connected" : "connect failed");
+      if (connected) {
+        Serial.print("OpenLinkIoT debug: WiFi IP ");
+        Serial.println(WiFi.localIP());
+        Serial.print("OpenLinkIoT debug: WiFi RSSI ");
+        Serial.println(WiFi.RSSI());
+      }
+    }
+
+    return connected;
   }
 
   bool useSavedCredentials(const String& ssid, const String& password, uint32_t timeoutMs = 15000) {
@@ -59,6 +81,12 @@ public:
       Serial.println("OpenLinkIoT warning: failed to set AP MAC address from STA MAC address.");
     }
     WiFi.softAP(apSsid);
+    if (debugEnabled) {
+      Serial.print("OpenLinkIoT debug: WiFi AP started ");
+      Serial.println(apSsid);
+      Serial.print("OpenLinkIoT debug: WiFi AP IP ");
+      Serial.println(WiFi.softAPIP());
+    }
   }
 
   bool saveCredentials(const String& ssid, const String& password) {
@@ -78,4 +106,14 @@ public:
 private:
   const DeviceConfig* config = nullptr;
   Storage* storage = nullptr;
+  bool debugEnabled = false;
+
+  void log(const char* message) {
+    if (!debugEnabled) {
+      return;
+    }
+
+    Serial.print("OpenLinkIoT debug: ");
+    Serial.println(message);
+  }
 };

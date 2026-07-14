@@ -34,7 +34,7 @@ void togglePowerFromButton() {
   bool nextPowerState = !powerState;
   Serial.print("Button power: ");
   setRelay(nextPowerState);
-  device.setSwitchState("power", nextPowerState);
+  device.setState("power", nextPowerState);
 }
 
 void resetDeviceConfigFromButton() {
@@ -120,7 +120,7 @@ void onDelayChanged(const char* componentId, const OpenLinkDelayTimerValue& valu
   if (value.action == OPENLINK_ACTION_RUN) {
     if (!value.val.hasTime || isZeroTime(value.val.time)) {
       setRelay(value.val.action);
-      device.setSwitchState("power", value.val.action, false);
+      device.setState("power", value.val.action, false);
       device.setNotify(
         OPENLINK_NOTIFY_INFO,
         value.val.action ? "Timer turned plug on" : "Timer turned plug off"
@@ -154,10 +154,10 @@ void setup() {
   config.mqtt.token = "your_netpie_token";
 
   device.addSwitchComponent(
-    SwitchComponent("power", "Power", onPowerChanged, powerState)
+    SwitchComponent("power", "Power", powerState, onPowerChanged)
   );
   device.addDelayTimerComponent(
-    DelayTimerComponent("delay", "Delay Timer", onDelayChanged, "Power")
+    DelayTimerComponent("delay", "Delay Timer", "Power", onDelayChanged)
   );
 
   device.begin(config);

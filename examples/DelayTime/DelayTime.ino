@@ -71,10 +71,10 @@ void setup() {
   config.mqtt.token = "your_netpie_token";
 
   device.addSwitchComponent(
-    SwitchComponent("relay", "Relay", onRelayChanged, relayState)
+    SwitchComponent("relay", "Relay", relayState, onRelayChanged)
   );
   device.addDelayTimerComponent(
-    DelayTimerComponent("delay", "Delay Timer", onDelayChanged, "Relay")
+    DelayTimerComponent("delay", "Delay Timer", "Relay", onDelayChanged)
   );
 
   device.begin(config);

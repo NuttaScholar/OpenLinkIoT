@@ -46,14 +46,8 @@ addButtonGroupComponent	KEYWORD2
 addDelayTimerComponent	KEYWORD2
 addTextFieldComponent	KEYWORD2
 addCustomComponent	KEYWORD2
-getSwitchState	KEYWORD2
-setSwitchState	KEYWORD2
-getButtonGroupState	KEYWORD2
-setButtonGroupState	KEYWORD2
-getDelayTimerState	KEYWORD2
-setDelayTimerState	KEYWORD2
-getTextFieldState	KEYWORD2
-setTextFieldState	KEYWORD2
+getState	KEYWORD2
+setState	KEYWORD2
 getComponentStateJson	KEYWORD2
 setComponentStateJson	KEYWORD2
 value	KEYWORD2

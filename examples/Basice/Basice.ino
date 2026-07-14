@@ -34,13 +34,13 @@ void setup() {
   config.mqtt.token = "your_netpie_token";
 
   device.addSwitchComponent(
-    SwitchComponent("switch1", "Switch 1", onSwitchChanged, switchOneState)
+    SwitchComponent("switch1", "Switch 1", switchOneState, onSwitchChanged)
   );
   device.addSwitchComponent(
-    SwitchComponent("switch2", "Switch 2", onSwitchChanged, switchTwoState)
+    SwitchComponent("switch2", "Switch 2", switchTwoState, onSwitchChanged)
   );
   device.addSwitchComponent(
-    SwitchComponent("switch3", "Switch 3", onSwitchChanged, switchThreeState)
+    SwitchComponent("switch3", "Switch 3", switchThreeState, onSwitchChanged)
   );
 
   device.begin(config);

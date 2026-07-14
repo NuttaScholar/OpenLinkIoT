@@ -13,7 +13,7 @@ The library is designed for sketches that define a device profile and a list of 
 - NETPIE MQTT command and Shadow Data update support
 - Switch, button group, delay timer, text field, and custom component registration
 - Device-level power button support through a `power` switch component
-- Runtime component state getters and setters
+- Generic runtime component state getters and setters
 - Notify message state for app feedback
 - Saved WiFi/device config reset helper
 
@@ -48,7 +48,7 @@ void setup() {
   config.mqtt.secret = "";
 
   device.addSwitchComponent(
-    SwitchComponent("power", "Power", onPowerChanged, powerState)
+    SwitchComponent("power", "Power", powerState, onPowerChanged)
   );
 
   device.begin(config);
@@ -132,14 +132,14 @@ Supported app UI IDs:
 
 Component IDs must be non-empty and may contain letters, numbers, `_`, and `-`. Component names must be non-empty. IDs must be unique.
 
-Each built-in component constructor requires `id`, `name`, and `callback`. Optional arguments set the initial state and display options.
+Each built-in component constructor requires `id` and `name`. Callback arguments are optional; pass `nullptr` or omit them when the sketch only needs shared app state. Other optional arguments set the initial state and display options.
 
 ### Switch
 
 ```cpp
 void onSwitchChanged(const char* componentId, bool value) {}
 
-SwitchComponent power("power", "Power", onSwitchChanged, false);
+SwitchComponent power("power", "Power", false, onSwitchChanged);
 device.addSwitchComponent(power);
 ```
 
@@ -149,18 +149,18 @@ device.addSwitchComponent(power);
 void onModeChanged(const char* componentId, int value) {}
 
 const char* modes[] = {"Auto", "Eco", "Boost"};
-ButtonGroupComponent mode("mode", "Mode", onModeChanged, modes, 3, 0, 96);
+ButtonGroupComponent mode("mode", "Mode", modes, 3, 0, 96, onModeChanged);
 device.addButtonGroupComponent(mode);
 ```
 
-Constructor arguments after `callback` are `buttonLabels`, `labelCount`, `defaultValue`, and `buttonSize`.
+Constructor arguments are `id`, `name`, `buttonLabels`, `labelCount`, `defaultValue`, `buttonSize`, and optional `callback`.
 
 ### Delay Timer
 
 ```cpp
 void onDelayChanged(const char* componentId, const OpenLinkDelayTimerValue& value) {}
 
-DelayTimerComponent delay("delay", "Delay Timer", onDelayChanged, "Power");
+DelayTimerComponent delay("delay", "Delay Timer", "Power", onDelayChanged);
 device.addDelayTimerComponent(delay);
 ```
 
@@ -185,11 +185,11 @@ void onTextChanged(const char* componentId, const String& value) {}
 TextFieldComponent targetTemp(
   "targetTemp",
   "Target Temp",
-  onTextChanged,
   "C",
   OPENLINK_TEXT_INPUT_NUMBER,
   "25",
-  false
+  false,
+  onTextChanged
 );
 device.addTextFieldComponent(targetTemp);
 ```
@@ -201,7 +201,7 @@ Text input modes:
 | `OPENLINK_TEXT_INPUT_TEXT` | `0` |
 | `OPENLINK_TEXT_INPUT_NUMBER` | `1` |
 
-Constructor arguments after `callback` are `unit`, `inputMode`, `defaultValue`, and `readonly`.
+Constructor arguments are `id`, `name`, `unit`, `inputMode`, `defaultValue`, `readonly`, and optional `callback`.
 
 ### Custom Component
 
@@ -213,10 +213,10 @@ void onCustomChanged(const char* componentId, const OpenLinkComponentValue& valu
 CustomComponent custom(
   "customSwitch",
   "Custom Switch",
-  onCustomChanged,
   OPENLINK_UI_SWITCH,
   "{}",
-  "false"
+  "false",
+  onCustomChanged
 );
 device.addCustomComponent(custom);
 ```
@@ -233,24 +233,29 @@ The app sends the device-level power command to component id `power`, so the lib
 
 Before registration, each component object keeps its initial state. Use `value()` and `setValue(...)` before `device.add...Component(...)` to read or change it.
 
-After `device.begin(config)`, use the device state API to read or update live state:
+After `device.begin(config)`, use the generic device state API to read or update live state:
 
 ```cpp
 bool power = false;
-device.getSwitchState("power", power);
-device.setSwitchState("power", true);
+device.getState("power", power);
+device.setState("power", true);
 
 int mode = 0;
-device.getButtonGroupState("mode", mode);
-device.setButtonGroupState("mode", 1);
+device.getState("mode", mode);
+device.setState("mode", 1);
 
 OpenLinkDelayTimerValue delayValue;
-device.getDelayTimerState("delay", delayValue);
-device.setDelayTimerState("delay", delayValue);
+device.getState("delay", delayValue);
+device.setState("delay", delayValue);
 
 String targetTemp;
-device.getTextFieldState("targetTemp", targetTemp);
-device.setTextFieldState("targetTemp", "26");
+device.getState("targetTemp", targetTemp);
+device.setState("targetTemp", "26");
+
+OpenLinkComponentValue value;
+if (device.getState("power", value) && value.type == OPENLINK_VALUE_BOOL) {
+  bool currentPower = value.asBool();
+}
 
 String rawJson;
 device.getComponentStateJson("targetTemp", rawJson);
@@ -260,7 +265,7 @@ device.setComponentStateJson("targetTemp", "\"27\"");
 State setters update local shared state by default. Pass `true` as the final argument to publish the changed state to MQTT Shadow Data immediately:
 
 ```cpp
-device.setSwitchState("power", true, true);
+device.setState("power", true, true);
 device.publishState("power");
 device.publishState();
 ```
@@ -347,6 +352,7 @@ Available sketches:
 | `ButtonGroup` | Button group component with mode selection |
 | `DelayTime` | Relay switch plus delay timer |
 | `PowerAndNotify` | Device-level power button, notify messages, and text fields |
+| `SetAndGetState` | Serial commands that demonstrate `setState` and `getState` |
 | `SmartPlug` | Relay, physical button, long-press config reset, power button, and delay timer |
 
 Most examples accept `reset` in Serial Monitor to call `device.resetConfig()`. `SmartPlug` resets by holding the physical button for `RESET_HOLD_MS`.

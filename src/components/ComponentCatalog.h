@@ -89,8 +89,8 @@ public:
   SwitchComponent(
     const char* id,
     const char* name,
-    SwitchComponentCallback callback,
-    bool defaultValue = false
+    bool defaultValue = false,
+    SwitchComponentCallback callback = nullptr
   )
     : id(id),
       name(name),
@@ -119,11 +119,11 @@ public:
   ButtonGroupComponent(
     const char* id,
     const char* name,
-    ButtonGroupComponentCallback callback,
     const char* const* buttonLabels,
     uint8_t labelCount,
     int defaultValue = 0,
-    int buttonSize = 96
+    int buttonSize = 96,
+    ButtonGroupComponentCallback callback = nullptr
   )
     : id(id),
       name(name),
@@ -153,8 +153,8 @@ public:
   DelayTimerComponent(
     const char* id,
     const char* name,
-    DelayTimerComponentCallback callback,
-    const char* actionName = "Power"
+    const char* actionName = "Power",
+    DelayTimerComponentCallback callback = nullptr
   )
     : id(id),
       name(name),
@@ -190,11 +190,11 @@ public:
   TextFieldComponent(
     const char* id,
     const char* name,
-    TextFieldComponentCallback callback,
     const char* unit = "",
     OpenLinkTextFieldInputMode inputMode = OPENLINK_TEXT_INPUT_TEXT,
     const char* defaultValue = "",
-    bool readonly = false
+    bool readonly = false,
+    TextFieldComponentCallback callback = nullptr
   )
     : id(id),
       name(name),
@@ -225,10 +225,10 @@ public:
   CustomComponent(
     const char* id,
     const char* name,
-    CustomComponentCallback callback,
     uint8_t uiid = OPENLINK_UI_SWITCH,
     const char* optionsJson = "{}",
-    const char* defaultValueJson = nullptr
+    const char* defaultValueJson = nullptr,
+    CustomComponentCallback callback = nullptr
   )
     : id(id),
       name(name),
@@ -439,7 +439,7 @@ private:
     const char* optionsJson = "{}",
     const char* defaultValueJson = nullptr
   ) {
-    if (!isValidId(id) || !hasName(name) || !isSupportedUiId(uiid) || !hasRequiredCallback(callbacks, uiid) || count >= OPENLINK_MAX_COMPONENTS || find(id) != nullptr) {
+    if (!isValidId(id) || !hasName(name) || !isSupportedUiId(uiid) || count >= OPENLINK_MAX_COMPONENTS || find(id) != nullptr) {
       return false;
     }
 
@@ -488,22 +488,6 @@ private:
 
   bool hasName(const char* name) const {
     return name != nullptr && strlen(name) > 0;
-  }
-
-  bool hasRequiredCallback(const ComponentCallbacks& callbacks, uint8_t uiid) const {
-    if (uiid == OPENLINK_UI_SWITCH) {
-      return callbacks.switchCallback != nullptr || callbacks.customCallback != nullptr;
-    }
-    if (uiid == OPENLINK_UI_BUTTON_GROUP) {
-      return callbacks.buttonGroupCallback != nullptr || callbacks.customCallback != nullptr;
-    }
-    if (uiid == OPENLINK_UI_SET_DELAY_TIME) {
-      return callbacks.delayTimerCallback != nullptr || callbacks.customCallback != nullptr;
-    }
-    if (uiid == OPENLINK_UI_TEXT_FIELD) {
-      return callbacks.textFieldCallback != nullptr || callbacks.customCallback != nullptr;
-    }
-    return false;
   }
 
   bool isValidJson(const char* json) const {

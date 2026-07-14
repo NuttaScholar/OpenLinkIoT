@@ -41,11 +41,11 @@ void setup() {
   ButtonGroupComponent mode(
     "mode",
     "Mode",
-    onModeChanged,
     modes,
     3,
     currentMode,
-    96
+    96,
+    onModeChanged
   );
   device.addButtonGroupComponent(mode);
 

@@ -88,124 +88,114 @@ public:
     return false;
   }
 
-  bool getSwitchState(const char* componentId, bool& value) const {
-    const StateEntry* state = findState(componentId);
+  bool getState(const char* componentId, OpenLinkComponentValue& value) const {
     const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_SWITCH) {
+    if (component == nullptr) {
       return false;
     }
 
-    DynamicJsonDocument doc(32);
-    if (deserializeJson(doc, state->valueJson) || !doc.as<JsonVariant>().is<bool>()) {
-      return false;
+    if (component->uiid == OPENLINK_UI_SWITCH) {
+      bool boolValue = false;
+      if (!getState(componentId, boolValue)) {
+        return false;
+      }
+      value.type = OPENLINK_VALUE_BOOL;
+      value.boolValue = boolValue;
+      return true;
     }
 
-    value = doc.as<bool>();
-    return true;
+    if (component->uiid == OPENLINK_UI_BUTTON_GROUP) {
+      int intValue = 0;
+      if (!getState(componentId, intValue)) {
+        return false;
+      }
+      value.type = OPENLINK_VALUE_INT;
+      value.intValue = intValue;
+      return true;
+    }
+
+    if (component->uiid == OPENLINK_UI_SET_DELAY_TIME) {
+      OpenLinkDelayTimerValue delayValue;
+      if (!getState(componentId, delayValue)) {
+        return false;
+      }
+      value.type = OPENLINK_VALUE_DELAY_TIMER;
+      value.delayValue = delayValue;
+      return true;
+    }
+
+    if (component->uiid == OPENLINK_UI_TEXT_FIELD) {
+      String stringValue;
+      if (!getState(componentId, stringValue)) {
+        return false;
+      }
+      value.type = OPENLINK_VALUE_STRING;
+      value.stringValue = stringValue;
+      return true;
+    }
+
+    return false;
   }
 
-  bool setSwitchState(const char* componentId, bool value) {
-    StateEntry* state = findState(componentId);
+  bool setState(const char* componentId, const OpenLinkComponentValue& value) {
     const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_SWITCH) {
+    if (component == nullptr) {
       return false;
     }
 
-    state->valueJson = value ? "true" : "false";
-    return true;
+    if (component->uiid == OPENLINK_UI_SWITCH && value.type == OPENLINK_VALUE_BOOL) {
+      return setState(componentId, value.boolValue);
+    }
+
+    if (component->uiid == OPENLINK_UI_BUTTON_GROUP && value.type == OPENLINK_VALUE_INT) {
+      return setState(componentId, value.intValue);
+    }
+
+    if (component->uiid == OPENLINK_UI_SET_DELAY_TIME && value.type == OPENLINK_VALUE_DELAY_TIMER) {
+      return setState(componentId, value.delayValue);
+    }
+
+    if (component->uiid == OPENLINK_UI_TEXT_FIELD && value.type == OPENLINK_VALUE_STRING) {
+      return setState(componentId, value.stringValue);
+    }
+
+    return false;
   }
 
-  bool getButtonGroupState(const char* componentId, int& value) const {
-    const StateEntry* state = findState(componentId);
-    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_BUTTON_GROUP) {
-      return false;
-    }
-
-    DynamicJsonDocument doc(32);
-    if (deserializeJson(doc, state->valueJson) || !doc.as<JsonVariant>().is<int>()) {
-      return false;
-    }
-
-    value = doc.as<int>();
-    return true;
+  bool getState(const char* componentId, bool& value) const {
+    return readBoolState(componentId, value);
   }
 
-  bool setButtonGroupState(const char* componentId, int value) {
-    StateEntry* state = findState(componentId);
-    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_BUTTON_GROUP) {
-      return false;
-    }
-
-    state->valueJson = String(value);
-    return true;
+  bool setState(const char* componentId, bool value) {
+    return writeBoolState(componentId, value);
   }
 
-  bool getDelayTimerState(const char* componentId, OpenLinkDelayTimerValue& value) const {
-    const StateEntry* state = findState(componentId);
-    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_SET_DELAY_TIME) {
-      return false;
-    }
-
-    DynamicJsonDocument doc(256);
-    if (deserializeJson(doc, state->valueJson)) {
-      return false;
-    }
-
-    String normalizedJson;
-    OpenLinkDelayTimerValue normalizedValue;
-    if (!buildDelayStateJson(doc.as<JsonVariant>(), normalizedJson, normalizedValue)) {
-      return false;
-    }
-
-    value = normalizedValue;
-    return true;
+  bool getState(const char* componentId, int& value) const {
+    return readIntState(componentId, value);
   }
 
-  bool setDelayTimerState(const char* componentId, const OpenLinkDelayTimerValue& value) {
-    StateEntry* state = findState(componentId);
-    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_SET_DELAY_TIME) {
-      return false;
-    }
-
-    uint8_t stateIndex = state - states;
-    resetDelayTimer(stateIndex);
-    state->valueJson = ComponentCatalog::delayValueJson(value);
-    return true;
+  bool setState(const char* componentId, int value) {
+    return writeIntState(componentId, value);
   }
 
-  bool getTextFieldState(const char* componentId, String& value) const {
-    const StateEntry* state = findState(componentId);
-    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_TEXT_FIELD) {
-      return false;
-    }
-
-    DynamicJsonDocument doc(128);
-    if (deserializeJson(doc, state->valueJson) || !doc.as<JsonVariant>().is<const char*>()) {
-      return false;
-    }
-
-    value = doc.as<const char*>();
-    return true;
+  bool getState(const char* componentId, OpenLinkDelayTimerValue& value) const {
+    return readDelayTimerState(componentId, value);
   }
 
-  bool setTextFieldState(const char* componentId, const String& value) {
-    StateEntry* state = findState(componentId);
-    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_TEXT_FIELD) {
-      return false;
-    }
+  bool setState(const char* componentId, const OpenLinkDelayTimerValue& value) {
+    return writeDelayTimerState(componentId, value);
+  }
 
-    DynamicJsonDocument doc(128);
-    doc.set(value);
-    String valueJson;
-    serializeJson(doc, valueJson);
-    state->valueJson = valueJson;
-    return true;
+  bool getState(const char* componentId, String& value) const {
+    return readStringState(componentId, value);
+  }
+
+  bool setState(const char* componentId, const String& value) {
+    return writeStringState(componentId, value);
+  }
+
+  bool setState(const char* componentId, const char* value) {
+    return writeStringState(componentId, String(value != nullptr ? value : ""));
   }
 
   bool getComponentStateJson(const char* componentId, String& valueJson) const {
@@ -308,6 +298,126 @@ private:
   bool hasNotify = false;
   uint8_t notifyType = 0;
   String notifyMessage;
+
+  bool readBoolState(const char* componentId, bool& value) const {
+    const StateEntry* state = findState(componentId);
+    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_SWITCH) {
+      return false;
+    }
+
+    DynamicJsonDocument doc(32);
+    if (deserializeJson(doc, state->valueJson) || !doc.as<JsonVariant>().is<bool>()) {
+      return false;
+    }
+
+    value = doc.as<bool>();
+    return true;
+  }
+
+  bool writeBoolState(const char* componentId, bool value) {
+    StateEntry* state = findState(componentId);
+    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_SWITCH) {
+      return false;
+    }
+
+    state->valueJson = value ? "true" : "false";
+    return true;
+  }
+
+  bool readIntState(const char* componentId, int& value) const {
+    const StateEntry* state = findState(componentId);
+    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_BUTTON_GROUP) {
+      return false;
+    }
+
+    DynamicJsonDocument doc(32);
+    if (deserializeJson(doc, state->valueJson) || !doc.as<JsonVariant>().is<int>()) {
+      return false;
+    }
+
+    value = doc.as<int>();
+    return true;
+  }
+
+  bool writeIntState(const char* componentId, int value) {
+    StateEntry* state = findState(componentId);
+    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_BUTTON_GROUP) {
+      return false;
+    }
+
+    state->valueJson = String(value);
+    return true;
+  }
+
+  bool readDelayTimerState(const char* componentId, OpenLinkDelayTimerValue& value) const {
+    const StateEntry* state = findState(componentId);
+    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_SET_DELAY_TIME) {
+      return false;
+    }
+
+    DynamicJsonDocument doc(256);
+    if (deserializeJson(doc, state->valueJson)) {
+      return false;
+    }
+
+    String normalizedJson;
+    OpenLinkDelayTimerValue normalizedValue;
+    if (!buildDelayStateJson(doc.as<JsonVariant>(), normalizedJson, normalizedValue)) {
+      return false;
+    }
+
+    value = normalizedValue;
+    return true;
+  }
+
+  bool writeDelayTimerState(const char* componentId, const OpenLinkDelayTimerValue& value) {
+    StateEntry* state = findState(componentId);
+    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_SET_DELAY_TIME) {
+      return false;
+    }
+
+    uint8_t stateIndex = state - states;
+    resetDelayTimer(stateIndex);
+    state->valueJson = ComponentCatalog::delayValueJson(value);
+    return true;
+  }
+
+  bool readStringState(const char* componentId, String& value) const {
+    const StateEntry* state = findState(componentId);
+    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_TEXT_FIELD) {
+      return false;
+    }
+
+    DynamicJsonDocument doc(128);
+    if (deserializeJson(doc, state->valueJson) || !doc.as<JsonVariant>().is<const char*>()) {
+      return false;
+    }
+
+    value = doc.as<const char*>();
+    return true;
+  }
+
+  bool writeStringState(const char* componentId, const String& value) {
+    StateEntry* state = findState(componentId);
+    const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_TEXT_FIELD) {
+      return false;
+    }
+
+    DynamicJsonDocument doc(128);
+    doc.set(value);
+    String valueJson;
+    serializeJson(doc, valueJson);
+    state->valueJson = valueJson;
+    return true;
+  }
 
   void callComponentCallback(
     const ComponentDefinition& component,

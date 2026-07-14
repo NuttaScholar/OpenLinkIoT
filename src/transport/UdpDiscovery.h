@@ -8,10 +8,18 @@
 
 class UdpDiscovery {
 public:
+  void setDebug(bool enabled) {
+    debugEnabled = enabled;
+  }
+
   void begin(const DeviceConfig& deviceConfig, Storage& deviceStorage) {
     config = &deviceConfig;
     storage = &deviceStorage;
     udp.begin(OPENLINK_IOT_DISCOVERY_RX_PORT);
+    if (debugEnabled) {
+      Serial.print("OpenLinkIoT debug: UDP discovery listening port=");
+      Serial.println(OPENLINK_IOT_DISCOVERY_RX_PORT);
+    }
   }
 
   void loop() {
@@ -20,15 +28,27 @@ public:
       return;
     }
 
+    if (debugEnabled) {
+      Serial.print("OpenLinkIoT debug: UDP receive ");
+      Serial.print(udp.remoteIP());
+      Serial.print(":");
+      Serial.print(udp.remotePort());
+      Serial.print(" bytes=");
+      Serial.println(packetSize);
+    }
+
     uint8_t buffer[80];
     int len = udp.read(buffer, sizeof(buffer) - 1);
     if (len <= 0) {
+      log("UDP read failed");
       return;
     }
 
     buffer[len] = '\0';
     if (len >= HEADER_SIZE && memcmp(buffer, "NTSCL", MAGIC_SIZE) == 0 && shouldRespondToRequest(buffer, len)) {
       sendResponse(udp.remoteIP(), udp.remotePort(), buffer, HEADER_SIZE);
+    } else {
+      log("UDP discovery request ignored");
     }
   }
 
@@ -45,6 +65,7 @@ private:
   WiFiUDP udp;
   const DeviceConfig* config = nullptr;
   Storage* storage = nullptr;
+  bool debugEnabled = false;
 
   bool hasDevicePassword() {
     return storage != nullptr && storage->getString("device", "password", "").length() > 0;
@@ -101,6 +122,24 @@ private:
     udp.write((uint8_t)(crc & 0xFF));
     udp.endPacket();
 
+    if (debugEnabled) {
+      Serial.print("OpenLinkIoT debug: UDP send discovery response ");
+      Serial.print(targetIp);
+      Serial.print(":");
+      Serial.print(targetPort);
+      Serial.print(" bytes=");
+      Serial.println(headerSize + totalLen + 4);
+    }
+
     free(raw);
+  }
+
+  void log(const char* message) {
+    if (!debugEnabled) {
+      return;
+    }
+
+    Serial.print("OpenLinkIoT debug: ");
+    Serial.println(message);
   }
 };

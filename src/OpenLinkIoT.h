@@ -17,137 +17,42 @@
 
 class OpenLinkIoT {
 public:
-  bool begin(const DeviceConfig& deviceConfig) {
-    config = deviceConfig;
+  void setDebug(bool enabled = true);
+  void debug(bool enabled = true);
+  bool isDebugEnabled() const;
 
-    if (!storage.begin()) {
-      return false;
-    }
+  bool begin(const DeviceConfig& deviceConfig);
+  void loop();
 
-    wifi.begin(config, storage);
-    warnInvalidPowerButtonConfig();
-    controlState.begin(catalog);
-    router.begin(config, storage, controlState, catalog);
-    udp.begin(config, storage);
-    tcp.begin(OPENLINK_IOT_TCP_PORT, router);
-    mqtt.begin(config, router, controlState);
-    return true;
-  }
+  DeviceControlState& state();
+  ComponentCatalog& components();
 
-  void loop() {
-    tcp.loop();
-    mqtt.loop();
-    udp.loop();
-    handlePendingWifiReconnect();
+  void sendNotify(uint8_t type, const char* message);
+  void setNotify(uint8_t type, const char* message);
+  void publishState(const char* componentId = nullptr);
 
-    String changedComponentId;
-    controlState.updateDelayTimers(changedComponentId);
-  }
+  bool addSwitchComponent(const SwitchComponent& component);
+  bool addButtonGroupComponent(const ButtonGroupComponent& component);
+  bool addDelayTimerComponent(const DelayTimerComponent& component);
+  bool addTextFieldComponent(const TextFieldComponent& component);
+  bool addCustomComponent(const CustomComponent& component);
 
-  DeviceControlState& state() {
-    return controlState;
-  }
+  bool getState(const char* componentId, OpenLinkComponentValue& value) const;
+  bool setState(const char* componentId, const OpenLinkComponentValue& value, bool publish = false);
+  bool getState(const char* componentId, bool& value) const;
+  bool setState(const char* componentId, bool value, bool publish = false);
+  bool getState(const char* componentId, int& value) const;
+  bool setState(const char* componentId, int value, bool publish = false);
+  bool getState(const char* componentId, OpenLinkDelayTimerValue& value) const;
+  bool setState(const char* componentId, const OpenLinkDelayTimerValue& value, bool publish = false);
+  bool getState(const char* componentId, String& value) const;
+  bool setState(const char* componentId, const String& value, bool publish = false);
+  bool setState(const char* componentId, const char* value, bool publish = false);
 
-  ComponentCatalog& components() {
-    return catalog;
-  }
+  bool getComponentStateJson(const char* componentId, String& valueJson) const;
+  bool setComponentStateJson(const char* componentId, const String& valueJson, bool publish = false);
 
-  void sendNotify(uint8_t type, const char* message) {
-    controlState.setNotify((uint8_t)type, message);
-  }
-
-  void setNotify(uint8_t type, const char* message) {
-    controlState.setNotify((uint8_t)type, message);
-  }
-
-  void publishState(const char* componentId = nullptr) {
-    mqtt.publishState(componentId);
-  }
-
-  bool addSwitchComponent(const SwitchComponent& component) {
-    return catalog.addSwitch(component);
-  }
-
-  bool addButtonGroupComponent(const ButtonGroupComponent& component) {
-    return catalog.addButtonGroup(component);
-  }
-
-  bool addDelayTimerComponent(const DelayTimerComponent& component) {
-    return catalog.addDelayTimer(component);
-  }
-
-  bool addTextFieldComponent(const TextFieldComponent& component) {
-    return catalog.addTextField(component);
-  }
-
-  bool addCustomComponent(const CustomComponent& component) {
-    return catalog.addComponent(component);
-  }
-
-  bool getSwitchState(const char* componentId, bool& value) const {
-    return controlState.getSwitchState(componentId, value);
-  }
-
-  bool setSwitchState(const char* componentId, bool value, bool publish = false) {
-    if (!controlState.setSwitchState(componentId, value)) {
-      return false;
-    }
-    publishComponentState(componentId, publish);
-    return true;
-  }
-
-  bool getButtonGroupState(const char* componentId, int& value) const {
-    return controlState.getButtonGroupState(componentId, value);
-  }
-
-  bool setButtonGroupState(const char* componentId, int value, bool publish = false) {
-    if (!controlState.setButtonGroupState(componentId, value)) {
-      return false;
-    }
-    publishComponentState(componentId, publish);
-    return true;
-  }
-
-  bool getDelayTimerState(const char* componentId, OpenLinkDelayTimerValue& value) const {
-    return controlState.getDelayTimerState(componentId, value);
-  }
-
-  bool setDelayTimerState(const char* componentId, const OpenLinkDelayTimerValue& value, bool publish = false) {
-    if (!controlState.setDelayTimerState(componentId, value)) {
-      return false;
-    }
-    publishComponentState(componentId, publish);
-    return true;
-  }
-
-  bool getTextFieldState(const char* componentId, String& value) const {
-    return controlState.getTextFieldState(componentId, value);
-  }
-
-  bool setTextFieldState(const char* componentId, const String& value, bool publish = false) {
-    if (!controlState.setTextFieldState(componentId, value)) {
-      return false;
-    }
-    publishComponentState(componentId, publish);
-    return true;
-  }
-
-  bool getComponentStateJson(const char* componentId, String& valueJson) const {
-    return controlState.getComponentStateJson(componentId, valueJson);
-  }
-
-  bool setComponentStateJson(const char* componentId, const String& valueJson, bool publish = false) {
-    if (!controlState.setComponentStateJson(componentId, valueJson)) {
-      return false;
-    }
-    publishComponentState(componentId, publish);
-    return true;
-  }
-
-  void resetConfig() {
-    storage.clearNamespace("wifi");
-    storage.clearNamespace("device");
-  }
+  void resetConfig();
 
 private:
   DeviceConfig config;
@@ -163,36 +68,13 @@ private:
   DeviceCommandRouter router;
   TcpDirectServer tcp;
   MqttClientManager mqtt;
+  bool debugEnabled = false;
+  wl_status_t lastWifiStatus = WL_IDLE_STATUS;
 
-  void publishComponentState(const char* componentId, bool publish) {
-    if (publish) {
-      mqtt.publishState(componentId);
-    }
-  }
-
-  void warnInvalidPowerButtonConfig() {
-    if (!config.powerButton) {
-      return;
-    }
-
-    const ComponentDefinition* component = catalog.find(OPENLINK_IOT_POWER_COMPONENT_ID);
-    if (component == nullptr) {
-      Serial.println("OpenLinkIoT warning: config.powerButton requires a SwitchComponent with id \"power\".");
-      return;
-    }
-
-    if (component->uiid != OPENLINK_UI_SWITCH) {
-      Serial.println("OpenLinkIoT warning: config.powerButton is ignored because component \"power\" is not a SwitchComponent.");
-    }
-  }
-
-  void handlePendingWifiReconnect() {
-    String ssid;
-    String password;
-    if (!router.takePendingWifiCredentials(ssid, password)) {
-      return;
-    }
-
-    wifi.useSavedCredentials(ssid, password);
-  }
+  void publishComponentState(const char* componentId, bool publish);
+  void warnInvalidPowerButtonConfig();
+  void handlePendingWifiReconnect();
+  const char* wifiStatusName(wl_status_t status) const;
+  void logWifiStatus(const char* label, wl_status_t status);
+  void logWifiStatusChange();
 };

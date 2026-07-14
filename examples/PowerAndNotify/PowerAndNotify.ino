@@ -68,13 +68,13 @@ void setup() {
   config.mqtt.token = "your_netpie_token";
 
   device.addSwitchComponent(
-    SwitchComponent("power", "Power", onPowerChanged, powerState)
+    SwitchComponent("power", "Power", powerState, onPowerChanged)
   );
   device.addTextFieldComponent(
-    TextFieldComponent("notifyMsg", "Notify Message", onNotifyMessageChanged, "", OPENLINK_TEXT_INPUT_TEXT, notifyMessage.c_str())
+    TextFieldComponent("notifyMsg", "Notify Message", "", OPENLINK_TEXT_INPUT_TEXT, notifyMessage.c_str(), false, onNotifyMessageChanged)
   );
   device.addTextFieldComponent(
-    TextFieldComponent("value", "Number", onValueChanged, "", OPENLINK_TEXT_INPUT_NUMBER, "0")
+    TextFieldComponent("value", "Number", "", OPENLINK_TEXT_INPUT_NUMBER, "0", false, onValueChanged)
   );
 
   device.begin(config);
