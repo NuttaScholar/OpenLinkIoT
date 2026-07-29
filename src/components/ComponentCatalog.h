@@ -32,7 +32,7 @@ struct OpenLinkTimeValue {
 
 struct OpenLinkDelayTimerVal {
   bool action = false;
-  bool hasTime = false;
+  bool isZeroTime = true;
   OpenLinkTimeValue time;
 };
 
@@ -116,11 +116,11 @@ public:
   int buttonSize = 96;
   int state = 0;
 
+  template <size_t N>
   ButtonGroupComponent(
     const char* id,
     const char* name,
-    const char* const* buttonLabels,
-    uint8_t labelCount,
+    const char* const (&buttonLabels)[N],
     int defaultValue = 0,
     int buttonSize = 96,
     ButtonGroupComponentCallback callback = nullptr
@@ -129,9 +129,11 @@ public:
       name(name),
       callback(callback),
       buttonLabels(buttonLabels),
-      labelCount(labelCount),
+      labelCount(static_cast<uint8_t>(N)),
       buttonSize(buttonSize),
-      state(defaultValue) {}
+      state(normalizeDefaultValue(defaultValue, N)) {
+    static_assert(N <= UINT8_MAX, "ButtonGroupComponent supports at most 255 labels");
+  }
 
   int value() const {
     return state;
@@ -139,6 +141,11 @@ public:
 
   void setValue(int value) {
     state = value;
+  }
+
+private:
+  static int normalizeDefaultValue(int value, size_t count) {
+    return value >= 0 && value < count ? value : 0;
   }
 };
 
@@ -162,7 +169,7 @@ public:
       actionName(actionName) {
     state.action = OPENLINK_ACTION_SETUP;
     state.val.action = false;
-    state.val.hasTime = true;
+    state.val.isZeroTime = true;
     state.val.time.hours = 0;
     state.val.time.minutes = 0;
     state.val.time.seconds = 0;
@@ -174,6 +181,10 @@ public:
 
   void setValue(const OpenLinkDelayTimerValue& value) {
     state = value;
+    state.val.isZeroTime =
+      state.val.time.hours == 0 &&
+      state.val.time.minutes == 0 &&
+      state.val.time.seconds == 0;
   }
 };
 
@@ -258,6 +269,7 @@ struct ComponentDefinition {
   DelayTimerComponentCallback delayTimerCallback = nullptr;
   TextFieldComponentCallback textFieldCallback = nullptr;
   CustomComponentCallback customCallback = nullptr;
+  uint8_t buttonGroupLabelCount = 0;
 };
 
 class ComponentCatalog {
@@ -284,7 +296,12 @@ public:
     serializeJson(optionsDoc, optionsJson);
     ComponentCallbacks callbacks;
     callbacks.buttonGroupCallback = component.callback;
-    return addComponentInternal(component.id, component.name, callbacks, OPENLINK_UI_BUTTON_GROUP, optionsJson.c_str(), String(component.value()).c_str());
+    if (!addComponentInternal(component.id, component.name, callbacks, OPENLINK_UI_BUTTON_GROUP, optionsJson.c_str(), String(component.value()).c_str())) {
+      return false;
+    }
+
+    components[count - 1].buttonGroupLabelCount = component.labelCount;
+    return true;
   }
 
   bool addDelayTimer(const DelayTimerComponent& component) {
@@ -402,17 +419,10 @@ public:
     root["action"] = (int)value.action;
     JsonObject val = root.createNestedObject("val");
     val["action"] = value.val.action;
-    if (value.val.hasTime) {
-      JsonObject time = val.createNestedObject("time");
-      time["hours"] = value.val.time.hours;
-      time["minutes"] = value.val.time.minutes;
-      time["seconds"] = value.val.time.seconds;
-    } else {
-      JsonObject time = val.createNestedObject("time");
-      time["hours"] = 0;
-      time["minutes"] = 0;
-      time["seconds"] = 0;
-    }
+    JsonObject time = val.createNestedObject("time");
+    time["hours"] = value.val.time.hours;
+    time["minutes"] = value.val.time.minutes;
+    time["seconds"] = value.val.time.seconds;
 
     String json;
     serializeJson(doc, json);

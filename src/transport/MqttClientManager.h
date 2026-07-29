@@ -180,8 +180,10 @@ private:
     }
 
 #if defined(OPENLINK_IOT_DEBUG_SECRET)
-    Serial.print("OpenLinkIoT MQTT password: ");
-    Serial.println(password);
+    if (debugEnabled) {
+      Serial.print("OpenLinkIoT debug: MQTT password: ");
+      Serial.println(password);
+    }
 #endif
 
     String response = router->handleTextCommand(command, password);

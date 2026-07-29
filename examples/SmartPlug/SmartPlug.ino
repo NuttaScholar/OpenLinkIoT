@@ -21,10 +21,6 @@ void setRelay(bool value) {
   Serial.println(value ? "Relay on" : "Relay off");
 }
 
-bool isZeroTime(const OpenLinkTimeValue& time) {
-  return time.hours == 0 && time.minutes == 0 && time.seconds == 0;
-}
-
 bool readButtonPressed() {
   int level = digitalRead(BUTTON_PIN);
   return BUTTON_ACTIVE_LOW ? level == LOW : level == HIGH;
@@ -106,7 +102,7 @@ void onDelayChanged(const char* componentId, const OpenLinkDelayTimerValue& valu
   Serial.print("Delay action: ");
   Serial.println(actionName(value.action));
 
-  if (value.val.hasTime) {
+  if (!value.val.isZeroTime) {
     Serial.print("Timer target: ");
     Serial.println(value.val.action ? "on" : "off");
     Serial.print("Timer duration: ");
@@ -118,7 +114,7 @@ void onDelayChanged(const char* componentId, const OpenLinkDelayTimerValue& valu
   }
 
   if (value.action == OPENLINK_ACTION_RUN) {
-    if (!value.val.hasTime || isZeroTime(value.val.time)) {
+    if (value.val.isZeroTime) {
       setRelay(value.val.action);
       device.setState("power", value.val.action, false);
       device.setNotify(

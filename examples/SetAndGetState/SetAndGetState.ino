@@ -133,7 +133,7 @@ void setup() {
     SwitchComponent("power", "Power", false)
   );
   device.addButtonGroupComponent(
-    ButtonGroupComponent("mode", "Mode", modes, 3, 0, 96)
+    ButtonGroupComponent("mode", "Mode", modes, 0, 96)
   );
   device.addTextFieldComponent(
     TextFieldComponent("message", "Message", "", OPENLINK_TEXT_INPUT_TEXT, "Hello", false)

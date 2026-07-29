@@ -21,10 +21,6 @@ void handleSerialResetCommand() {
 }
 
 void onModeChanged(const char* componentId, int value) {
-  if (value < 0 || value >= 3) {
-    return;
-  }
-
   currentMode = value;
   Serial.print("Mode: ");
   Serial.println(modes[currentMode]);
@@ -42,7 +38,6 @@ void setup() {
     "mode",
     "Mode",
     modes,
-    3,
     currentMode,
     96,
     onModeChanged

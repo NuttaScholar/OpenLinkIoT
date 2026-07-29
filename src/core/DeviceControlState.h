@@ -50,21 +50,18 @@ public:
     }
 
     uint8_t stateIndex = state - states;
-    bool callCallback = true;
     if (component->uiid == OPENLINK_UI_SET_DELAY_TIME) {
-      if (!applyDelayTimerCommand(stateIndex, *state, valueJson, typedValue.delayValue, callCallback)) {
+      if (!applyDelayTimerCommand(stateIndex, *state, valueJson, typedValue.delayValue)) {
         return false;
       }
     } else {
       state->valueJson = valueJson;
     }
 
-    if (callCallback) {
-      callComponentCallback(*component, componentId, typedValue);
+    callComponentCallback(*component, componentId, typedValue);
 
-      if (changeCallback != nullptr) {
-        changeCallback(componentId, typedValue);
-      }
+    if (changeCallback != nullptr) {
+      changeCallback(componentId, typedValue);
     }
 
     return true;
@@ -345,7 +342,8 @@ private:
   bool writeIntState(const char* componentId, int value) {
     StateEntry* state = findState(componentId);
     const ComponentDefinition* component = catalog != nullptr ? catalog->find(componentId) : nullptr;
-    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_BUTTON_GROUP) {
+    if (state == nullptr || component == nullptr || component->uiid != OPENLINK_UI_BUTTON_GROUP ||
+        value < 0 || value >= component->buttonGroupLabelCount) {
       return false;
     }
 
@@ -489,9 +487,13 @@ private:
       if (!value.is<int>()) {
         return false;
       }
+      int buttonIndex = value.as<int>();
+      if (buttonIndex < 0 || buttonIndex >= component.buttonGroupLabelCount) {
+        return false;
+      }
       typedValue.type = OPENLINK_VALUE_INT;
-      typedValue.intValue = value.as<int>();
-      valueJson = String(value.as<int>());
+      typedValue.intValue = buttonIndex;
+      valueJson = String(buttonIndex);
       return true;
     }
 
@@ -550,7 +552,8 @@ private:
     typedValue.val.action = targetAction.as<bool>();
 
     JsonVariant sourceTime = sourceVal["time"];
-    typedValue.val.hasTime = false;
+    typedValue.val.time = OpenLinkTimeValue();
+    typedValue.val.isZeroTime = true;
     if (!sourceTime.isNull()) {
       if (!sourceTime.is<JsonObject>() ||
           !sourceTime["hours"].is<int>() ||
@@ -571,10 +574,10 @@ private:
       normalizedTime["minutes"] = minutes;
       normalizedTime["seconds"] = seconds;
 
-      typedValue.val.hasTime = true;
       typedValue.val.time.hours = hours;
       typedValue.val.time.minutes = minutes;
       typedValue.val.time.seconds = seconds;
+      typedValue.val.isZeroTime = hours == 0 && minutes == 0 && seconds == 0;
     }
 
     valueJson = "";
@@ -586,11 +589,9 @@ private:
     uint8_t stateIndex,
     StateEntry& state,
     const String& valueJson,
-    const OpenLinkDelayTimerValue& typedValue,
-    bool& callCallback
+    const OpenLinkDelayTimerValue& typedValue
   ) {
     DelayTimerRuntime& timer = delayTimers[stateIndex];
-    callCallback = true;
 
     if (typedValue.action == OPENLINK_ACTION_SETUP) {
       resetDelayTimer(stateIndex);
@@ -610,7 +611,7 @@ private:
         timer.durationMs = timer.remainingMs;
         timer.lastRemainingSeconds = msToSeconds(timer.remainingMs);
         timer.paused = true;
-        state.valueJson = buildDelayValueJson(typedValue.action, timer.targetAction, true, timer.remainingMs);
+        state.valueJson = buildDelayValueJson(typedValue.action, timer.targetAction, timer.remainingMs);
       } else {
         state.valueJson = valueJson;
       }
@@ -627,27 +628,16 @@ private:
       timer.durationMs = timer.remainingMs;
       timer.paused = false;
       timer.lastRemainingSeconds = msToSeconds(timer.remainingMs);
-      state.valueJson = buildDelayValueJson(OPENLINK_ACTION_RUN, timer.targetAction, true, timer.remainingMs);
+      state.valueJson = buildDelayValueJson(OPENLINK_ACTION_RUN, timer.targetAction, timer.remainingMs);
       return true;
     }
 
-    unsigned long durationMs = typedValue.val.hasTime ? delayTimeToMs(typedValue.val.time) : 0;
-    if (!typedValue.val.hasTime || durationMs == 0) {
+    unsigned long durationMs = delayTimeToMs(typedValue.val.time);
+    if (typedValue.val.isZeroTime) {
       resetDelayTimer(stateIndex);
       state.valueJson = valueJson;
       return true;
     }
-
-    Serial.print("Delay timer command received: ");
-    Serial.print(states[stateIndex].id);
-    Serial.print(" target=");
-    Serial.print(typedValue.val.action ? "on" : "off");
-    Serial.print(" duration=");
-    Serial.print(typedValue.val.time.hours);
-    Serial.print(":");
-    Serial.print(typedValue.val.time.minutes);
-    Serial.print(":");
-    Serial.println(typedValue.val.time.seconds);
 
     timer.active = true;
     timer.paused = false;
@@ -656,8 +646,7 @@ private:
     timer.durationMs = durationMs;
     timer.remainingMs = durationMs;
     timer.lastRemainingSeconds = msToSeconds(durationMs);
-    state.valueJson = buildDelayValueJson(OPENLINK_ACTION_RUN, timer.targetAction, true, durationMs);
-    callCallback = false;
+    state.valueJson = buildDelayValueJson(OPENLINK_ACTION_RUN, timer.targetAction, durationMs);
     return true;
   }
 
@@ -678,7 +667,6 @@ private:
     states[stateIndex].valueJson = buildDelayValueJson(
       OPENLINK_ACTION_RUN,
       timer.targetAction,
-      true,
       remainingMs
     );
 
@@ -690,7 +678,7 @@ private:
     completedValue.type = OPENLINK_VALUE_DELAY_TIMER;
     completedValue.delayValue.action = OPENLINK_ACTION_RUN;
     completedValue.delayValue.val.action = timer.targetAction;
-    completedValue.delayValue.val.hasTime = true;
+    completedValue.delayValue.val.isZeroTime = true;
     completedValue.delayValue.val.time.hours = 0;
     completedValue.delayValue.val.time.minutes = 0;
     completedValue.delayValue.val.time.seconds = 0;
@@ -732,7 +720,6 @@ private:
   String buildDelayValueJson(
     OpenLinkAction action,
     bool targetAction,
-    bool hasTime,
     unsigned long remainingMs
   ) {
     DynamicJsonDocument doc(256);
@@ -741,13 +728,11 @@ private:
     JsonObject val = root.createNestedObject("val");
     val["action"] = targetAction;
 
-    if (hasTime) {
-      unsigned long totalSeconds = msToSeconds(remainingMs);
-      JsonObject time = val.createNestedObject("time");
-      time["hours"] = (int)(totalSeconds / 3600UL);
-      time["minutes"] = (int)((totalSeconds % 3600UL) / 60UL);
-      time["seconds"] = (int)(totalSeconds % 60UL);
-    }
+    unsigned long totalSeconds = msToSeconds(remainingMs);
+    JsonObject time = val.createNestedObject("time");
+    time["hours"] = (int)(totalSeconds / 3600UL);
+    time["minutes"] = (int)((totalSeconds % 3600UL) / 60UL);
+    time["seconds"] = (int)(totalSeconds % 60UL);
 
     String json;
     serializeJson(doc, json);

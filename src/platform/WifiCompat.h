@@ -52,20 +52,6 @@ public:
     return String(buffer);
   }
 
-  static bool copyStaMacToSoftAp() {
-    uint8_t staMac[6];
-
-    if (!getStaMac(staMac)) {
-      return false;
-    }
-
-#if defined(ESP32)
-    return esp_wifi_set_mac(WIFI_IF_AP, staMac) == ESP_OK;
-#else
-    return wifi_set_macaddr(SOFTAP_IF, staMac);
-#endif
-  }
-
   static String currentIp() {
     if (isApMode()) {
       return WiFi.softAPIP().toString();

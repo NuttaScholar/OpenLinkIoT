@@ -173,7 +173,10 @@ device.addDelayTimerComponent(delay);
 | `OPENLINK_ACTION_STOP` | `2` |
 | `OPENLINK_ACTION_SETUP` | `3` |
 
-`DelayTimerComponent` uses a non-blocking countdown inside `device.loop()`. When the app sends `OPENLINK_ACTION_RUN` with a non-zero time, the callback is delayed until the countdown reaches zero. The callback then receives the target `value.val.action`. Commands with no time or zero time call back immediately.
+`DelayTimerComponent` uses a non-blocking countdown inside `device.loop()`. When the app sends `OPENLINK_ACTION_RUN` with a non-zero time, the callback runs immediately with the configured time and runs again with zero time when the countdown completes. The completion callback receives the target `value.val.action`. Commands with no time or zero time call back immediately.
+
+`value.val.isZeroTime` is derived from `value.val.time` and is `true` only when
+`hours`, `minutes`, and `seconds` are all zero.
 
 `OPENLINK_ACTION_PAUSE` stores the remaining time, another `OPENLINK_ACTION_RUN` resumes it, and `OPENLINK_ACTION_STOP` clears the active timer.
 

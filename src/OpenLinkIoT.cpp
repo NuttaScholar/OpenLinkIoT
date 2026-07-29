@@ -180,18 +180,18 @@ void OpenLinkIoT::publishComponentState(const char* componentId, bool publish) {
 }
 
 void OpenLinkIoT::warnInvalidPowerButtonConfig() {
-  if (!config.powerButton) {
+  if (!debugEnabled || !config.powerButton) {
     return;
   }
 
   const ComponentDefinition* component = catalog.find(OPENLINK_IOT_POWER_COMPONENT_ID);
   if (component == nullptr) {
-    Serial.println("OpenLinkIoT warning: config.powerButton requires a SwitchComponent with id \"power\".");
+    Serial.println("OpenLinkIoT debug: warning!! config.powerButton requires a SwitchComponent with id \"power\".");
     return;
   }
 
   if (component->uiid != OPENLINK_UI_SWITCH) {
-    Serial.println("OpenLinkIoT warning: config.powerButton is ignored because component \"power\" is not a SwitchComponent.");
+    Serial.println("OpenLinkIoT debug: warning!! config.powerButton is ignored because component \"power\" is not a SwitchComponent.");
   }
 }
 

@@ -65,10 +65,12 @@ public:
 
   bool useSavedCredentials(const String& ssid, const String& password, uint32_t timeoutMs = 15000) {
     bool connected = connectSta(ssid.c_str(), password.c_str(), timeoutMs);
-    if (connected) {
-      Serial.println("OpenLinkIoT WiFi connected in STA mode. AP mode stopped.");
-    } else if (config != nullptr) {
-      Serial.println("OpenLinkIoT warning: WiFi connection failed. Returning to AP setup mode.");
+    if (connected && debugEnabled) {
+      Serial.println("OpenLinkIoT debug: WiFi connected in STA mode. AP mode stopped.");
+    } else if (!connected && config != nullptr) {
+      if (debugEnabled) {
+        Serial.println("OpenLinkIoT debug: warning: WiFi connection failed. Returning to AP setup mode.");
+      }
       startAp(config->apSsid);
     }
 
@@ -77,9 +79,6 @@ public:
 
   void startAp(const char* apSsid) {
     WiFi.mode(WIFI_AP);
-    if (!WifiCompat::copyStaMacToSoftAp()) {
-      Serial.println("OpenLinkIoT warning: failed to set AP MAC address from STA MAC address.");
-    }
     WiFi.softAP(apSsid);
     if (debugEnabled) {
       Serial.print("OpenLinkIoT debug: WiFi AP started ");
